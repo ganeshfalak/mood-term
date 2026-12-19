@@ -1,27 +1,44 @@
-use std::io::{self, Write};
+use std::io::{self, stdout};
+use std::time::Duration;
 
+use chrono::Local;
 use crossterm::event::{self, Event, KeyCode};
 use crossterm::execute;
-use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
+use crossterm::terminal::{
+    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+};
+use ratatui::prelude::*;
+use ratatui::widgets::Paragraph;
 
 fn main() -> io::Result<()> {
-    let mut stdout = io::stdout();
-
-    terminal::enable_raw_mode()?;
+    enable_raw_mode()?;
+    let mut stdout = stdout();
     execute!(stdout, EnterAlternateScreen)?;
+    let mut terminal = Terminal::new(CrosstermBackend::new(stdout))?;
 
-    write!(stdout, "mood-term is in raw mode. Press q to quit.\r\n")?;
-    stdout.flush()?;
+    let result = run(&mut terminal);
 
+    disable_raw_mode()?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+    terminal.show_cursor()?;
+    result
+}
+
+fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<()> {
     loop {
-        if let Event::Key(key) = event::read()? {
-            if key.code == KeyCode::Char('q') {
-                break;
+        terminal.draw(|frame| {
+            let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+            let text = format!("mood-term\n{now}\nPress q to quit");
+            frame.render_widget(Paragraph::new(text), frame.area());
+        })?;
+
+        if event::poll(Duration::from_millis(250))? {
+            if let Event::Key(key) = event::read()? {
+                if key.code == KeyCode::Char('q') {
+                    break;
+                }
             }
         }
     }
-
-    execute!(stdout, LeaveAlternateScreen)?;
-    terminal::disable_raw_mode()?;
     Ok(())
 }
