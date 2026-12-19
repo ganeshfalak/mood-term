@@ -7,8 +7,9 @@ use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
+use ratatui::layout::{Constraint, Layout};
 use ratatui::prelude::*;
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Paragraph};
 
 fn main() -> io::Result<()> {
     enable_raw_mode()?;
@@ -26,11 +27,7 @@ fn main() -> io::Result<()> {
 
 fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<()> {
     loop {
-        terminal.draw(|frame| {
-            let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-            let text = format!("mood-term\n{now}\nPress q to quit");
-            frame.render_widget(Paragraph::new(text), frame.area());
-        })?;
+        terminal.draw(draw)?;
 
         if event::poll(Duration::from_millis(250))? {
             if let Event::Key(key) = event::read()? {
@@ -41,4 +38,23 @@ fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<()> 
         }
     }
     Ok(())
+}
+
+fn draw(frame: &mut Frame) {
+    let [scene_area, clock_area, status_area] = Layout::vertical([
+        Constraint::Fill(1),
+        Constraint::Length(5),
+        Constraint::Length(1),
+    ])
+    .areas(frame.area());
+
+    let scene = Paragraph::new("A quiet scene will live here.")
+        .block(Block::bordered().title("scene"));
+    let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let clock = Paragraph::new(now).block(Block::bordered().title("clock"));
+    let status = Paragraph::new("Press q to quit");
+
+    frame.render_widget(scene, scene_area);
+    frame.render_widget(clock, clock_area);
+    frame.render_widget(status, status_area);
 }
